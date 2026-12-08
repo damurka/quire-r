@@ -4,7 +4,7 @@ Quire's report builder in a Shiny app. The app is the builder's host: it says wh
 builder does the editing, the page layout, the Word, PowerPoint and PDF files, and an AI's reading and editing.
 
 The TypeScript source that builds the browser bundle lives in a separate private repo
-([damurka/quire](https://github.com/damurka/quire)) which mounts this repo as a git submodule at `r/`.
+which mounts this repo as a git submodule at `r/`.
 
 ## Installation
 
