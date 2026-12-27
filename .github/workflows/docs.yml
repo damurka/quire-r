@@ -4,22 +4,17 @@ name: Documentation
 on:
   push:
     branches: [main]
+  # Builds the site to test it, without publishing it
   pull_request:
     branches: [main]
-  release:
-    types: [published]
   workflow_dispatch:
 
-permissions: read-all
+permissions:
+  contents: read
 
 jobs:
-  docs:
+  build:
     runs-on: ubuntu-latest
-    # Only restrict concurrency for non-PR jobs
-    concurrency:
-      group: docs-${{ github.event_name != 'pull_request' || github.run_id }}
-    permissions:
-      contents: write
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
     steps:
@@ -37,15 +32,24 @@ jobs:
         run: |
           docly::install_docly()
           docly::build_site(out = "_site", strict = TRUE, preview = FALSE)
-          # The site's address, and a file that tells GitHub to serve the folders as they are
-          writeLines("quire-r.damurka.com", "_site/CNAME")
-          file.create("_site/.nojekyll")
         shell: Rscript {0}
 
-      # Replaces the whole site.
-      - name: Deploy to GitHub Pages
-        if: github.event_name != 'pull_request'
-        uses: JamesIves/github-pages-deploy-action@v4
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
         with:
-          branch: gh-pages
-          folder: _site
+          path: _site
+
+  publish:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: https://quire-r.damurka.com
+    concurrency:
+      group: pages
+    steps:
+      - uses: actions/deploy-pages@v5
