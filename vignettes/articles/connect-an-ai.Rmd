@@ -1,0 +1,233 @@
+---
+title: Connect an AI
+description: Turn on quire's AI buttons, and let an AI of your choice read the report, write its text and change it.
+---
+
+quire has the buttons, and it can read and change a report for an AI. You choose the AI, and your app talks to it.
+
+```mermaid
+sequenceDiagram
+  participant P as Person
+  participant B as Builder (browser)
+  participant H as Your app (R)
+  participant A as The AI
+  P->>B: Presses "Write the narrative"
+  B->>H: ai.ask
+  H->>B: report.read
+  B-->>H: The text and the numbers
+  H->>A: Write about these numbers
+  A-->>H: The new text
+  H->>B: report.updateBlocks
+  B-->>P: The text is on the page
+```
+
+## Turn the buttons on
+
+```r
+quire_ui("reports", aiEnabled = TRUE)
+```
+
+![The AI buttons at the end of the Home tab](/images/ai.webp)
+
+Without this, the buttons are grey. **Write with AI** is also grey until the cursor is in an empty paragraph.
+
+When someone presses one, your app gets an `"ai.ask"` event:
+
+| Button | `data$scope` | `data$block` |
+|---|---|---|
+| Write the narrative | `"narrative"` | Nothing: it's about the whole report |
+| Write this section | `"section"` | The section's heading |
+| Write with AI | `"write"` | The empty paragraph to fill |
+| Change with AI | `"change"` | The part to change |
+
+`data$about$projectId` is the report's id. For **Write with AI**, `data$after` is the chart or table just above, when there is one.
+
+## Build it
+
+:::steps
+### Talk to the builder
+Copy this function into your app. It sends the builder a request, and gives you the answer:
+
+```r
+library(shiny)
+library(quire)
+
+builder_link <- function(id, session = getDefaultReactiveDomain()) {
+  waiting <- new.env()
+  count <- 0
+  input_id <- NS(id, "quire")
+
+  observeEvent(session$input[[input_id]], {
+    message <- session$input[[input_id]]
+    if (!identical(message$kind, "result")) return()
+    then <- waiting[[message$id]]
+    if (is.null(then)) return()
+    rm(list = message$id, envir = waiting)
+    then(message)
+  })
+
+  function(method, args, then = function(answer) NULL) {
+    count <<- count + 1
+    call_id <- paste0("ai", count)
+    waiting[[call_id]] <- then
+    session$sendCustomMessage("quire", list(
+      kind = "call", id = call_id, method = method, args = args
+    ))
+  }
+}
+```
+
+### Ask the AI
+This uses the [ellmer](https://ellmer.tidyverse.org) package, which works with Claude, ChatGPT, Gemini and others. The AI returns a small table: which block, where, and the text.
+
+:::tabs
+@tab A real AI
+```r
+ask_ai <- function(task, report) {
+  chat <- ellmer::chat(
+    "anthropic",
+    system_prompt = "You write short, plain reports. Use only the numbers in the report."
+  )
+  chat$chat_structured(
+    task,
+    paste("The report:", jsonlite::toJSON(report, auto_unbox = TRUE)),
+    type = ellmer::type_array(ellmer::type_object(
+      block = ellmer::type_string("The id of a block in the report"),
+      where = ellmer::type_enum(c("after", "replace"), "A new paragraph after it, or its new text"),
+      text = ellmer::type_string("The text")
+    ))
+  )
+}
+```
+@tab A pretend one, to test
+```r
+# Needs no key and costs nothing. Use the id of a block in your report.
+ask_ai <- function(task, report) {
+  data.frame(block = "c1", where = "after", text = "Coverage is highest in **Rift**.")
+}
+```
+:::
+
+### Answer the buttons
+Read the report, ask the AI, and put its text in:
+
+```r
+server <- function(input, output, session) {
+  ask_builder <- builder_link("reports")
+
+  write_text <- function(task, id) {
+    ask_builder("report.read", list(project = id), function(answer) {
+      if (!answer$ok) return(showNotification(answer$error, type = "error"))
+
+      new <- ask_ai(task, answer$result)
+      changes <- Map(function(block, where, text) {
+        if (where == "after") {
+          list(afterBlockId = block, insert = list(type = "paragraph", text = text))
+        } else {
+          list(blockId = block, text = text)
+        }
+      }, new$block, new$where, new$text)
+
+      ask_builder(
+        "report.updateBlocks",
+        list(project = id, changes = unname(changes)),
+        function(answer) if (!answer$ok) showNotification(answer$error, type = "error")
+      )
+    })
+  }
+
+  asked <- reactiveVal()
+
+  quire_server("reports", host, on_event = function(name, data) {
+    if (name != "ai.ask") return()
+    id <- data$about$projectId
+    switch(data$scope,
+      narrative = write_text("Add a paragraph after each chart and table.", id),
+      section = write_text(paste("Add a paragraph to the section under", data$block), id),
+      write = write_text(paste("Replace the empty block", data$block), id),
+      change = {
+        asked(data)
+        showModal(modalDialog(
+          textInput("wish", "What should change?"),
+          footer = tagList(modalButton("Cancel"), actionButton("go", "Change it"))
+        ))
+      }
+    )
+  })
+
+  observeEvent(input$go, {
+    removeModal()
+    write_text(
+      paste0("Replace block ", asked()$block, ". The change: ", input$wish),
+      asked()$about$projectId
+    )
+  })
+}
+```
+:::
+
+**Change with AI** doesn't know what people want, so the app asks them first.
+
+## Everything an AI can ask for
+
+Use these with `ask_builder()`. Give `project`, the report's id, or leave it out for the open report:
+
+| Request | What you get, or what it does |
+|---|---|
+| `report.list` | The saved reports |
+| `report.outline` | Every block, one line each |
+| `report.get` | Some blocks in full. Give `id`, `ids`, `type` or `page` |
+| `report.read` | The whole report, with the numbers behind its charts |
+| `report.edit` | Makes one `change` |
+| `report.updateBlocks` | Makes several `changes`: all of them, or none if one is wrong |
+| `report.save` | Saves a whole report |
+
+Each answer has `ok`. When it's `TRUE`, look in `result`. When it's `FALSE`, `error` says why.
+
+## What an AI can change
+
+One change names one block, and says what to do:
+
+:::tabs
+@tab Write
+```r
+list(blockId = "p1", text = "The new text, with a **bold** word.")
+```
+@tab Add
+```r
+list(afterBlockId = "c1", insert = list(type = "paragraph", text = "A new paragraph."))
+```
+@tab Replace words
+```r
+list(blockId = "p1", replace = list(find = "four regions", with = "five regions"))
+```
+@tab Format words
+```r
+list(blockId = "p1", format = list(find = "four regions", bold = TRUE))
+```
+@tab Change a chart
+```r
+list(blockId = "c1", year = 2023, title = "Coverage in 2023")
+```
+@tab Move
+```r
+list(blockId = "p1", moveAfter = "c1")
+```
+@tab Remove
+```r
+list(blockId = "p1", delete = TRUE)
+```
+:::
+
+`"@start"` and `"@end"` also work as places to add: `afterBlockId = "@start"`.
+
+## Before you share it
+
+:::danger Keep the key in R
+Never put your AI service's key in the page or in your code. ellmer reads it from a setting on the server, such as `ANTHROPIC_API_KEY`.
+:::
+
+- **The numbers go to the AI service.** `report.read` includes the numbers behind the charts. Check that you may share them.
+- **Changes are saved at once.** Keep a copy first if people should be able to go back: `host$saveReport()` with a new `id`.
+- **An AI can be wrong.** Ask people to check the text before they send the report.
+- **Each press costs money.** Limit how often one person can ask.

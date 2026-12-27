@@ -1,2 +1,8 @@
 ^.*\.Rproj$
 ^\.Rproj\.user$
+^_docly\.yml$
+^docly$
+^dist$
+^vignettes/articles$
+^\.git$
+^\.github$

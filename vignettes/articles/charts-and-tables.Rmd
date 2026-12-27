@@ -1,0 +1,200 @@
+---
+title: Charts and tables
+description: Offer charts and tables in quire's builder, let people choose a year or a region, and keep charts editable in Word and PowerPoint.
+---
+
+```{r, include=FALSE}
+library(quire)
+knitr::opts_chunk$set(fig.width = 6.5, fig.height = 3.4)
+coverage <- data.frame(
+  region = rep(c("Coast", "Lake", "North", "Rift"), times = 5),
+  year = rep(2020:2024, each = 4),
+  value = c(70, 75, 61, 80, 72, 78, 63, 84, 76, 82, 65, 88, 80, 86, 67, 93, 84, 91, 76, 99)
+)
+```
+
+The examples use this made-up data:
+
+```{r}
+head(coverage)
+```
+
+## Offer a chart
+
+`draw_bars()` is an ordinary function that makes a plot:
+
+```{r, fig.alt="Bars of coverage in four regions: Coast 84, Lake 91, North 76 and Rift 99 percent"}
+draw_bars <- function(data) {
+  ggplot2::ggplot(data, ggplot2::aes(region, value)) +
+    ggplot2::geom_col(fill = "#9b3f47") +
+    ggplot2::labs(x = NULL, y = "Coverage (%)") +
+    ggplot2::theme_minimal()
+}
+
+draw_bars(subset(coverage, year == 2024))
+```
+
+`kinds` lists what people can add. `render` draws whatever they pick:
+
+```{r}
+host <- quire_host(
+  kinds = function() list(
+    quire_kind("by_region", "chart", "Coverage by region", year = TRUE),
+    quire_kind("table", "table", "Coverage table", year = TRUE)
+  ),
+  years = function() 2020:2024,
+  render = function(request) {
+    year <- request$block$year
+    if (is.null(year)) year <- 2024
+    data <- coverage[coverage$year == year, ]
+
+    if (request$block$kind == "table") return(quire_table(data))
+    quire_plot(draw_bars(data), request)
+  }
+)
+```
+
+:::tip Not using ggplot2?
+Give `quire_plot()` a function that draws: `quire_plot(function() barplot(data$value), request)`.
+:::
+
+## What `render` is told
+
+| | |
+|---|---|
+| `request$block$kind` | Which one: the first word you gave `quire_kind()` |
+| `request$block$year`, `$region`, `$indicator`, `$variant` | What the reader chose |
+| `request$block$options` | The values of [boxes you added yourself](change-the-builder.Rmd#add-your-own-buttons-and-boxes) |
+| `request$width`, `request$height` | The size on the page, in inches |
+| `request$lang` | The report's language, such as `"fr"` |
+| `request$purpose` | `"screen"` for the page, `"export"` for a file |
+
+A choice nobody has made yet is `NULL`. Have a value ready for it, such as the newest year.
+
+## Let people choose
+
+:::tabs
+@tab Year
+```r
+quire_kind("by_region", "chart", "Coverage by region", year = TRUE)
+
+# and in quire_host():
+years = function() 2020:2024
+```
+@tab Region
+```r
+quire_kind("over_time", "chart", "Coverage over time", regional = TRUE)
+
+# and in quire_host():
+regions = function() c("Coast", "Lake", "North", "Rift")
+```
+@tab Indicator
+```r
+quire_kind("by_region", "chart", "By region", indicators = list(
+  list(value = "anc4", label = "Four antenatal visits"),
+  list(value = "penta3", label = "Third dose of pentavalent")
+))
+```
+The chosen `value` is in `request$block$indicator`.
+@tab Version
+```r
+quire_kind("over_time", "chart", "Coverage over time", variants = list(
+  list(value = "line", label = "Lines"),
+  list(value = "area", label = "Areas")
+))
+```
+The chosen `value` is in `request$block$variant`.
+:::
+
+To start a new chart with a choice already made, add `defaults = list(year = 2024)`.
+
+## Group the list
+
+With many charts, put them under headings. Give each group a short name and a heading:
+
+```r
+quire_kind("by_region", "chart", "Coverage by region", group = "coverage", groupLabel = "Coverage")
+quire_kind("deaths", "chart", "Deaths by year", group = "mortality", groupLabel = "Mortality")
+```
+
+## Make a table
+
+`quire_table()` takes a data frame. The column names become the headings:
+
+```{r}
+newest <- subset(coverage, year == 2024, c(region, value))
+names(newest) <- c("Region", "Coverage (%)")
+
+table <- quire_table(newest, footer = "Source: example data", widths = c(0.7, 0.3))
+length(table$rows)
+```
+
+It takes three more arguments:
+
+| Argument | What it does |
+|---|---|
+| `footer` | A note under the table |
+| `widths` | The width of each column. They add up to 1 |
+| `text` | A second data frame of the same shape, with the words to show in place of the numbers |
+
+Use `text` to show `76%` while quire keeps the number 76:
+
+```{r}
+shown <- newest
+shown[[2]] <- paste0(shown[[2]], "%")
+
+cell <- quire_table(newest, text = shown)$rows[[1]][[2]]
+cell$text
+cell$value
+```
+
+People choose the table's colours and borders in the builder.
+
+## Charts people can edit in Word
+
+A chart is a picture in the file, unless you send its numbers too. With `chart`, Word and PowerPoint get a real chart, with its own **Edit Data** button:
+
+```r
+quire_plot(plot, request, chart = list(
+  type = "column",
+  categories = I(data$region),
+  series = list(list(name = "Coverage", values = I(data$value))),
+  labels = TRUE
+))
+```
+
+`chart` can also have:
+
+| Setting | Choices |
+|---|---|
+| `type` | `"column"`, `"bar"`, `"line"`, `"area"`, `"pie"`, `"doughnut"` |
+| `stacked` | `TRUE`, or `"percent"` to fill up to 100% |
+| `title`, `xTitle`, `yTitle` | Any text |
+| `labels`, `format` | Show the values, and how: `'0.0"%"'` |
+| `legend` | `"bottom"`, `"right"`, `"top"`, `"none"` |
+| `min`, `max` | Where the axis starts and ends |
+
+`I()` keeps a list with one value as a list. Always wrap `categories` and `values` in it.
+
+:::warning
+The file shows Word's own chart, not your plot. Check one file to see that you like it. Maps and unusual charts are better left as pictures.
+:::
+
+## When there's nothing to draw
+
+Say so, in words people understand:
+
+```r
+if (nrow(data) == 0) return(quire_error("There is no data for this year. Choose another."))
+```
+
+## More than one language
+
+Give a label for each language. In `render`, use `request$lang` for the words in the chart:
+
+```r
+quire_kind("by_region", "chart", list(
+  en = "Coverage by region",
+  fr = "Couverture par région"
+))
+```

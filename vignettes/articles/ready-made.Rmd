@@ -1,0 +1,118 @@
+---
+title: Ready-made reports
+description: Fill in names and dates by themselves, give people a report to start from, and use your organisation's colours and fonts.
+---
+
+## Fill in names and dates
+
+A **field** is a word in curly brackets, such as `{country}`. The report shows its value instead.
+
+:::steps
+### Give the values
+`fields` returns a list. It gets the report and its language:
+
+```r
+fields = function(project, lang) list(
+  report_title = project$name,
+  country = "Examplia",
+  report_date = format(Sys.Date(), "%B %Y")
+)
+```
+
+### Offer them in the menu
+People find them under **Home → Field**:
+
+```r
+fieldCatalog = function() list(
+  list(key = "country", group = "Report", label = "Country"),
+  list(key = "report_date", group = "Report", label = "Month and year")
+)
+```
+
+### Write one
+Type `{country}` in a heading, or pick it from the menu.
+:::
+
+:::tip Always give `report_title`
+New reports have `{report_title}` at the top of each page. Without a value, those brackets show in the file.
+:::
+
+These fill themselves in, so you don't give them:
+
+| Field | Shows |
+|---|---|
+| `{page}`, `{pages}` | The page's number, and how many there are. For headers and footers |
+| `{chart_indicator}` | The indicator of the next chart |
+| `{chart_year}` | The year of the next chart |
+
+## Offer a report to start from
+
+`presets` lists the reports. `preset` makes the one people pick:
+
+```r
+presets = function(lang) list(
+  list(
+    id = "yearly", name = "Yearly review", kind = "document", charts = 2,
+    description = "A chart and a table for the newest year"
+  )
+),
+preset = function(id, lang, name) list(
+  id = paste0("r", format(Sys.time(), "%Y%m%d%H%M%OS6")),
+  name = name,
+  lang = lang,
+  design = list(cover = FALSE, contents = FALSE),
+  blocks = list(
+    list(id = "a", type = "heading", level = 1, text = "Coverage in {country}"),
+    list(id = "b", type = "paragraph", text = "<p>Prepared in {report_date}.</p>"),
+    list(id = "c", type = "chart", kind = "by_region", year = 2024),
+    list(id = "d", type = "table", kind = "table", year = 2024)
+  )
+)
+```
+
+![The start page: a blank document, a blank slide deck, the ready-made report, and a list of saved reports](/images/start.webp)
+
+Give each new report its own `id`. Two reports with the same one replace each other. [What goes in a report](keep-reports.Rmd#what-a-report-looks-like)
+
+## Use your own colours and fonts
+
+`quire_theme_from_file()` reads the look of a Word or PowerPoint file, such as your organisation's template:
+
+```r
+theme <- quire_theme_from_file("our-template.pptx", name = "Our look")
+theme$accent
+```
+
+Then offer it. The first theme is the one new reports start with:
+
+```r
+themes = function() list(theme)
+```
+
+To let people bring a file of their own:
+
+```r
+themeFromFile = function(name, data) {
+  file <- tempfile(fileext = paste0(".", tools::file_ext(name)))
+  on.exit(unlink(file))
+  writeBin(jsonlite::base64_dec(sub("^[^,]*,", "", data)), file)
+  quire_theme_from_file(file, name)
+}
+```
+
+It reads `.pptx`, `.potx`, `.docx` and `.dotx`, and needs the V8 package.
+
+## Set the look by hand
+
+A report's `design` holds its look. What you leave out stays as it is:
+
+| Setting | Example |
+|---|---|
+| `accent`, `heading_color`, `text_color` | `"#9b3f47"` |
+| `heading_font`, `body_font` | `"Georgia"`, `"Calibri"` |
+| `h1_size`, `h2_size`, `body_size` | `18`, `13`, `10.5` |
+| `size` | `"a4"`, `"letter"`, `"a3"` |
+| `orientation` | `"portrait"`, `"landscape"` |
+| `margins` | `"normal"`, `"narrow"`, `"wide"` |
+| `cover`, `contents`, `page_numbers` | `TRUE` or `FALSE` |
+| `slide_size` | `"16:9"`, `"4:3"` |

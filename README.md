@@ -1,10 +1,9 @@
-# quire (R)
+# Quire for R
 
 Quire's report builder in a Shiny app. The app is the builder's host: it says what it can draw and draws it; the
 builder does the editing, the page layout, the Word, PowerPoint and PDF files, and an AI's reading and editing.
 
-The TypeScript source that builds the browser bundle lives in a separate private repo
-which mounts this repo as a git submodule at `r/`.
+**Documentation:** <https://quire-r.damurka.com>
 
 ## Installation
 

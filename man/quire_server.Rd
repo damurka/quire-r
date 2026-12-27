@@ -11,8 +11,8 @@ quire_server(id, host, on_event = NULL)
 
 \item{host}{The host, made with \code{\link[=quire_host]{quire_host()}}.}
 
-\item{on_event}{Optionally, \verb{function(name, data)}, told what happens in the builder: \code{"ai.ask"} (the reader asked
-the AI: \code{data$prompt}, \code{data$about}), \code{"report.opened"} (\code{data$project}, an id or \code{NULL}), \code{"lang.changed"}.}
+\item{on_event}{Optionally, \verb{function(name, data)}, told what happens in the builder: \code{"ai.ask"} (the reader pressed
+an AI button: \code{data$scope}, \code{data$block}, \code{data$about$projectId}), \code{"report.opened"} (\code{data$project}, an id or \code{NULL}), \code{"lang.changed"}.}
 }
 \value{
 A list of functions to tell the builder things: \code{send(name, data)} sends an event (\code{"data.changed"}

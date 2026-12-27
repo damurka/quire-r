@@ -1,0 +1,55 @@
+# Builds the documentation with Docly and puts it on https://quire-r.damurka.com
+name: Documentation
+
+on:
+  push:
+    branches: [main]
+  # Builds the site to test it, without publishing it
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: github::damurka/docly-r, local::.
+
+      - name: Build site
+        run: |
+          docly::install_docly()
+          docly::build_site(out = "_site", strict = TRUE, preview = FALSE)
+        shell: Rscript {0}
+
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  publish:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: https://quire-r.damurka.com
+    concurrency:
+      group: pages
+    steps:
+      - uses: actions/deploy-pages@v5
