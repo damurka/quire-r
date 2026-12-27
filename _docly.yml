@@ -4,6 +4,7 @@ siteUrl: https://quire-r.damurka.com
 customCss: docly/theme.css
 guides: docly/guides
 publicDir: docly/public
+lastUpdated: true
 logoUrl: /logo.svg
 
 headerLinks:
