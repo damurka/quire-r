@@ -8,6 +8,15 @@
 \description{
 Quire's report builder in a Shiny app: a Word-like editor of documents and slide decks that writes Word, PowerPoint and PDF files itself, in the browser. The app is its host: it says what charts and tables it can draw and draws them (with 'ggplot2' or any other way), and keeps the reports; everything else, the editing, the page layout, the files and an AI's reading and editing of reports, is done by the builder.
 }
+\seealso{
+Useful links:
+\itemize{
+  \item \url{https://quire-r.damurka.com}
+  \item \url{https://github.com/damurka/quire-r}
+  \item Report bugs at \url{https://github.com/damurka/quire-r/issues}
+}
+
+}
 \author{
 \strong{Maintainer}: David Kariuki \email{hello@damurka.com} (\href{https://orcid.org/0009-0003-6159-1107}{ORCID}) [copyright holder]
 
