@@ -36,11 +36,18 @@ Making the host inside `server` gives each person their own data.
 
 ## Open a report
 
+:::tabs
+@tab From a button
 ```r
 observeEvent(input$review, {
   builder$send("report.open", list(id = "review"))
 })
 ```
+@tab When the page loads
+```r
+quire_ui("reports", open = "review")
+```
+:::
 
 The report must be one your host's `getReport` can find.
 

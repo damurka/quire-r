@@ -17,8 +17,8 @@ sequenceDiagram
   B-->>H: The text and the numbers
   H->>A: Write about these numbers
   A-->>H: The new text
-  H->>B: report.updateBlocks
-  B-->>P: The text is on the page
+  H->>B: report.suggest
+  B-->>P: The text is on the page, to keep or undo
 ```
 
 ## Turn the buttons on
@@ -129,7 +129,7 @@ server <- function(input, output, session) {
       }, new$block, new$where, new$text)
 
       ask_builder(
-        "report.updateBlocks",
+        "report.suggest",
         list(project = id, changes = unname(changes)),
         function(answer) if (!answer$ok) showNotification(answer$error, type = "error")
       )
@@ -168,6 +168,52 @@ server <- function(input, output, session) {
 
 **Change with AI** doesn't know what people want, so the app asks them first.
 
+## Let people keep or undo it
+
+`report.suggest` puts the AI's changes on the page and lists them. People keep or undo each one:
+
+![Two changed texts and a new list, marked green on the page and listed with buttons to keep or undo them](/images/ai-suggestions.webp)
+
+To make the changes without asking, send the same `changes` with `report.updateBlocks`.
+
+## Show the text as it's written
+
+Long texts take an AI a while. Send each part when it arrives, and people watch it appear:
+
+```r
+ask_builder("report.stream.open", list(blockId = "p2"), function(answer) {
+  if (!answer$ok) return(showNotification(answer$error, type = "error"))
+  stream <- answer$result$streamId
+
+  for (part in c("Coverage is highest ", "in **Rift**.")) {
+    ask_builder("report.stream.chunk", list(streamId = stream, text = part))
+  }
+  ask_builder("report.stream.close", list(streamId = stream))
+})
+```
+
+This writes the block's text again. Add `mode = "append"` to add to it instead. If something goes wrong, `report.stream.abort` puts the old text back. On slides, the text appears when you close the stream.
+
+To show which blocks are next, mark them first. They're dimmed until the AI writes them:
+
+```r
+ask_builder("report.pending", list(
+  blockIds = list("p2", "p3"), intent = "Writing what the chart shows"
+))
+```
+
+## Don't write over people's work
+
+Someone may type while the AI is thinking. Each time you read a report you get a `revision`. Send it back with the change:
+
+```r
+ask_builder("report.suggest", list(
+  project = id, changes = changes, revision = answer$result$revision
+))
+```
+
+If the report changed since, nothing happens, and `error` says to read it again.
+
 ## Everything an AI can ask for
 
 Use these with `ask_builder()`. Give `project`, the report's id, or leave it out for the open report:
@@ -180,6 +226,14 @@ Use these with `ask_builder()`. Give `project`, the report's id, or leave it out
 | `report.read` | The whole report, with the numbers behind its charts |
 | `report.edit` | Makes one `change` |
 | `report.updateBlocks` | Makes several `changes`: all of them, or none if one is wrong |
+| `report.suggest` | Makes several `changes`, which people keep or undo |
+| `report.suggest.accept` | Keeps a suggestion. Give `suggestionSetId`, and `suggestionId` for one of them |
+| `report.suggest.reject` | Undoes a suggestion, in the same way |
+| `report.stream.open`, `.chunk`, `.close`, `.abort` | Writes a text part by part |
+| `report.pending` | Marks the blocks you'll write next |
+| `report.pending.progress` | How many of them are written |
+| `report.context` | What's open, where the cursor is, and which AI prompts are left to answer |
+| `report.review` | Looks for prompts left, placeholders such as `[TODO]`, and headings out of order |
 | `report.save` | Saves a whole report |
 
 Each answer has `ok`. When it's `TRUE`, look in `result`. When it's `FALSE`, `error` says why.
@@ -228,6 +282,6 @@ Never put your AI service's key in the page or in your code. ellmer reads it fro
 :::
 
 - **The numbers go to the AI service.** `report.read` includes the numbers behind the charts. Check that you may share them.
-- **Changes are saved at once.** Keep a copy first if people should be able to go back: `host$saveReport()` with a new `id`.
+- **Changes are saved at once**, suggestions too. People can undo suggestions until they close the page.
 - **An AI can be wrong.** Ask people to check the text before they send the report.
 - **Each press costs money.** Limit how often one person can ask.
