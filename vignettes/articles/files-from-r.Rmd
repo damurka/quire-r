@@ -1,0 +1,164 @@
+---
+title: Write files from R
+description: Make Word, PowerPoint, PDF and web files from a quire report with R alone, on a schedule or for many regions at once.
+---
+
+```{r, include=FALSE}
+library(quire)
+coverage <- data.frame(region = c("Coast", "Lake", "North", "Rift"), value = c(84, 91, 76, 99))
+```
+
+`quire_export()` writes the same file as the **Download** button, with no app running. Use it for a report that goes out every month.
+
+## Write one
+
+You need a report and a host:
+
+```{r}
+host <- quire_host(
+  kinds = function() list(quire_kind("by_region", "chart", "Coverage by region")),
+  render = function(request) {
+    plot <- ggplot2::ggplot(coverage, ggplot2::aes(region, value)) +
+      ggplot2::geom_col(fill = "#9b3f47")
+    quire_plot(plot, request)
+  },
+  fields = function(project, lang) list(report_title = project$name, country = "Examplia")
+)
+
+report <- list(
+  id = "review", name = "Coverage review 2024", kind = "document", lang = "en",
+  design = list(cover = FALSE, contents = FALSE),
+  blocks = list(
+    list(id = "a", type = "heading", level = 1, text = "Coverage in {country}"),
+    list(id = "b", type = "chart", kind = "by_region")
+  )
+)
+
+file <- file.path(tempdir(), "review.docx")
+invisible(quire_export(report, host, file))
+file.exists(file)
+```
+
+![A page of a finished report: a heading, a line of text, a chart and a table](/images/review.webp)
+
+It needs two packages: `install.packages(c("V8", "magick"))`. Add `rsvg` if your charts use `svglite`.
+
+:::tip Use a report people already wrote
+If the host keeps reports, give the report's `id` instead: `quire_export("review", host, "review.docx")`.
+:::
+
+## Choose a kind of file
+
+:::tabs
+@tab Word
+```r
+quire_export(report, host, "review.docx")
+```
+@tab PowerPoint
+```r
+quire_export(slides, host, "slides.pptx", format = "pptx")
+```
+The report must be a slide deck, with `kind = "deck"`.
+@tab PDF
+```r
+quire_export(report, host, "review.pdf", format = "pdf", pdf = quire_to_pdf)
+```
+This opens the file in Word, PowerPoint or LibreOffice, and saves it as PDF. One of them must be installed.
+@tab Web page
+```r
+quire_export(report, host, "review.html", format = "html")
+```
+:::
+
+To see which program would make your PDF:
+
+```r
+quire_converter()        # "word", "libreoffice" or NULL
+quire_converter("deck")  # "powerpoint", "libreoffice" or NULL
+```
+
+:::details No Word or LibreOffice?
+Chrome, Edge or Chromium can print the web page instead. You need the chromote package:
+
+```r
+quire_export(report, host, "review.html", format = "html")
+quire_html_pdf(paste(readLines("review.html"), collapse = "\n"), "review.pdf")
+```
+
+`quire_can_print()` says whether that will work.
+:::
+
+## One report for each region
+
+Change the report, and write it again:
+
+```r
+for (region in c("Coast", "Lake", "North", "Rift")) {
+  report$name <- paste("Coverage in", region)
+  report$region <- region
+  quire_export(report, host, paste0(region, ".docx"))
+}
+```
+
+In a chart, `region = "@report"` means the report's region.
+
+## Every month, by itself
+
+Put your code in a script, `monthly.R`, and let a computer run it:
+
+:::tabs
+@tab Windows
+In **Task Scheduler**, make a task that runs `Rscript` with the path of your script.
+@tab Mac or Linux
+Run `crontab -e`, and add this line. It means 7 in the morning on the first of each month:
+
+```text
+0 7 1 * * Rscript /home/me/monthly.R
+```
+@tab GitHub Actions
+```yaml title=".github/workflows/monthly.yml"
+name: Monthly report
+on:
+  schedule:
+    - cron: "0 7 1 * *"
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+          extra-repositories: https://damurka.r-universe.dev
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: quire, ggplot2, svglite, rsvg, V8, magick
+      - run: Rscript monthly.R
+      - uses: actions/upload-artifact@v4
+        with:
+          name: report
+          path: "*.docx"
+```
+:::
+
+## Catch each download
+
+To keep a copy of every file people download, add `saveFile`. It gets the file's `name`, `type` and `data`:
+
+```r
+saveFile = function(file) {
+  path <- file.path("sent", basename(file$name))
+  writeBin(jsonlite::base64_dec(file$data), path)
+  list(message = paste("Saved as", path))
+}
+```
+
+The browser no longer downloads the file. People see your message instead.
+
+## Finish a Word file
+
+Word fills in a table of contents when it opens the file. On Windows with Word installed, do it beforehand:
+
+```r
+quire_word_finish("review.docx")
+```

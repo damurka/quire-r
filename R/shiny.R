@@ -46,8 +46,8 @@ quire_ui <- function(id, lang = "en", theme = NULL, ...) {
 #'
 #' @param id The module's id (as given to [quire_ui()]).
 #' @param host The host, made with [quire_host()].
-#' @param on_event Optionally, `function(name, data)`, told what happens in the builder: `"ai.ask"` (the reader asked
-#'   the AI: `data$prompt`, `data$about`), `"report.opened"` (`data$project`, an id or `NULL`), `"lang.changed"`.
+#' @param on_event Optionally, `function(name, data)`, told what happens in the builder: `"ai.ask"` (the reader pressed
+#'   an AI button: `data$scope`, `data$block`, `data$about$projectId`), `"report.opened"` (`data$project`, an id or `NULL`), `"lang.changed"`.
 #' @return A list of functions to tell the builder things: `send(name, data)` sends an event (`"data.changed"`
 #'   when the app's data changed, so the charts are drawn again; `"report.changed"` with `list(project = ...)` when a
 #'   report changed elsewhere; `"reports.changed"` when the list of reports did; `"report.open"` with `list(id = ...)`

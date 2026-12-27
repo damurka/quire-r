@@ -1,0 +1,78 @@
+---
+title: How quire works
+description: What the builder does, what your app does, and what they say to each other.
+---
+
+quire has two halves. The **builder** runs in the reader's browser. Your app is the **host**: it answers the builder's questions.
+
+```mermaid
+sequenceDiagram
+  participant B as Builder (browser)
+  participant H as Your app (R)
+  B->>H: What can you draw?
+  H-->>B: Coverage by region, coverage table
+  B->>H: Draw "by_region" for 2024, 6.5 x 3.7 inches
+  H-->>B: The chart
+  B->>H: Save this report
+  H-->>B: Done
+```
+
+## Who does what
+
+| The builder | Your app |
+|---|---|
+| Writing, styles and undo | The data |
+| Pages, slides and layout | Drawing the charts |
+| Word and PowerPoint files | Filling tables |
+| The look of tables | Keeping the reports, if you want that |
+
+You never write code for Word files, and the builder never gets your data. It gets the finished chart or table.
+
+## The questions your app can answer
+
+You answer with functions, given to `quire_host()`. Only the first two are needed.
+
+| Function | The question | Guide |
+|---|---|---|
+| `kinds` | What can you draw? | [Charts and tables](charts-and-tables.Rmd) |
+| `render` | Draw this one | [Charts and tables](charts-and-tables.Rmd) |
+| `years`, `regions` | What can people choose? | [Let people choose](charts-and-tables.Rmd#let-people-choose) |
+| `fields`, `fieldCatalog` | What goes in `{country}`? | [Names and dates](ready-made.Rmd#fill-in-names-and-dates) |
+| `presets`, `preset` | Which reports can people start from? | [Ready-made reports](ready-made.Rmd#offer-a-report-to-start-from) |
+| `themes`, `themeFromFile` | Which looks are there? | [Colours and fonts](ready-made.Rmd#use-your-own-colours-and-fonts) |
+| `listReports`, `getReport`, `saveReport`, `deleteReport` | Where are the reports? | [Keep reports](keep-reports.Rmd) |
+| `assetGet`, `assetSet` | Where are the pictures? | [Keep reports](keep-reports.Rmd) |
+| `extensions`, `action` | Are there buttons of your own? | [Change the builder](change-the-builder.Rmd#add-your-own-buttons-and-boxes) |
+| `saveFile` | What happens to a finished file? | [Catch each download](files-from-r.Rmd#catch-each-download) |
+
+## Try a question yourself
+
+`quire_dispatch()` asks your host a question the way the builder does. It's handy in tests, because it needs no browser:
+
+```{r}
+library(quire)
+
+host <- quire_host(
+  kinds = function() list(quire_kind("table", "table", "Coverage table")),
+  render = function(request) quire_table(data.frame(Region = "North", Coverage = 76))
+)
+
+answer <- quire_dispatch(host, list(
+  kind = "call", id = "1", method = "render",
+  args = list(request = list(block = list(kind = "table")))
+))
+answer$ok
+```
+
+If your function stops with an error, `ok` is `FALSE` and `error` says why:
+
+```{r}
+broken <- quire_host(
+  kinds = function() list(),
+  render = function(request) stop("The file is missing")
+)
+
+quire_dispatch(broken, list(kind = "call", id = "2", method = "render", args = list()))$error
+```
+
+The app keeps running. People see the message where the chart would be.

@@ -1,0 +1,74 @@
+---
+title: Questions and problems
+description: What to do when a chart doesn't show, a PDF fails or a report goes missing in quire, and answers to common questions.
+---
+
+## Something isn't working
+
+:::details The chart says it could not be drawn
+Your `render` stopped with an error. Ask for the chart yourself to see more:
+
+```r
+host$render(list(block = list(kind = "by_region"), width = 6.5, height = 3.7, lang = "en"))
+```
+
+The usual cause is a choice nobody has made yet. `request$block$year` is `NULL` until someone chooses a year.
+:::
+
+:::details The builder doesn't show at all
+Check that `quire_ui()` and `quire_server()` have the same name. Inside a Shiny module, use `ns("reports")` in the page and `"reports"` in the server.
+:::
+
+:::details I see {report_title} or {country} in the report
+Your host gives no value for that word. Add it to [`fields`](ready-made.Rmd#fill-in-names-and-dates).
+:::
+
+:::details The charts still show old data
+Tell the builder that [the data changed](talk-to-the-builder.Rmd#draw-the-charts-again).
+:::
+
+:::details The reports are gone
+Without `saveReport`, reports are kept in one browser on one computer. If you use a folder, check that your host doesn't empty the disk when the app restarts. [Choose a place](keep-reports.Rmd#choose-a-place)
+:::
+
+:::details R says "must be a function"
+Every answer is a function, even one that never changes. Write `years = function() 2020:2024`, not `years = 2020:2024`.
+:::
+
+:::details The chart is blurry
+Install svglite: `install.packages("svglite")`. Charts are then drawn as lines, not dots.
+:::
+
+:::details The PDF fails in R
+`quire_to_pdf()` needs Word, PowerPoint or LibreOffice. `quire_converter()` says which one it found. [Other ways to make a PDF](files-from-r.Rmd#choose-a-kind-of-file)
+:::
+
+## Common questions
+
+:::details Is it free?
+Yes, for any app, at work too. You may not change it or sell it. The license is in the **About** pages.
+:::
+
+:::details Do people need Word?
+No. The builder makes the files itself. People only need Word to open them there.
+:::
+
+:::details Does my data leave the app?
+quire sends nothing to anyone else. The reader's browser gets the finished charts and tables, and the numbers behind a chart only if you send them with `chart`.
+
+If you [connect an AI](connect-an-ai.Rmd), your app sends the report and its numbers to the service you choose.
+:::
+
+:::details Can I use it without Shiny?
+You can [write files from R](files-from-r.Rmd) without an app. For the builder on a page of your own, start from `quire_dependency()` and `quire_dispatch()`.
+:::
+
+:::details Can two people edit one report together?
+No. If two people have the same report open, the last one to save wins.
+:::
+
+:::details Can I use plotly or another web chart?
+Only as a picture. `quire_plot()` takes a ggplot2 plot, or a function that draws in R.
+:::
+
+Still stuck? [Report a problem](https://github.com/damurka/quire-r/issues). Say what you did, what you saw, and what `packageVersion("quire")` prints.

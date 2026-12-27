@@ -1,0 +1,26 @@
+/* quire: paper and ink, with the builder's own fonts and its red. */
+@font-face { font-family: "Source Sans"; src: url(/fonts/source-sans-3-400-latin.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Source Sans"; src: url(/fonts/source-sans-3-600-latin.woff2) format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Source Sans"; src: url(/fonts/source-sans-3-700-latin.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Source Serif"; src: url(/fonts/source-serif-4-600-latin.woff2) format("woff2"); font-weight: 600 800; font-display: swap; }
+
+:root {
+  --accent: #8f3f46; --bg: #fffefc; --text: #23201d; --band: #fffefc; --border: #e6e0d8;
+  --font: "Source Sans", "Segoe UI", system-ui, sans-serif;
+  --display: "Source Serif", Georgia, serif;
+  --text-size: 17px; --h1-size: 42px; --home-h2-size: 34px; --heading-weight: 600; --brand-size: 21px;
+  --hero-bg: linear-gradient(#f1ece4 0 72%, var(--bg) 72%); --hero-text: #23201d; --hero-link: #23201d;
+  --hero-button: #8f3f46; --hero-button-text: #fff; --hero-size: clamp(40px, 5vw, 64px);
+}
+:root[data-theme="dark"] {
+  --accent: #e3a0a5; --bg: #191715; --text: #f3eee7; --band: #191715; --border: #36312c;
+  --hero-text: #f3eee7; --hero-link: #f3eee7; --hero-bg: linear-gradient(#24201d 0 72%, var(--bg) 72%);
+  --hero-button: #e3a0a5; --hero-button-text: #2a1113;
+}
+
+/* the banner: words in the middle, and the builder under them like a sheet on a desk */
+.hero-top.hero-top { grid-template-columns: minmax(0, 1fr); gap: 40px; padding-bottom: 24px; }
+.hero-top .hero-text { max-width: 760px; margin: 0 auto; text-align: center; }
+.hero-top .hero-text .buttons { justify-content: center; }
+.hero-top .hero-art img { border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 24px 60px -20px rgb(60 30 20 / .35); }
+.hero-top h1 strong { font-weight: inherit; color: var(--accent); }

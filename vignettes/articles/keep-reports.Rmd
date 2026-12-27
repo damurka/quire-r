@@ -1,0 +1,166 @@
+---
+title: Keep reports
+description: Keep the reports people write in their browser, in a folder or in a database, and make one in R.
+---
+
+```{r, include=FALSE}
+library(quire)
+```
+
+## Choose a place
+
+| Place | Good for | Who sees a report |
+|---|---|---|
+| The browser | Trying things out | One person, on one computer |
+| A folder | A small team | Everyone who uses the app |
+| A database | Many people, or an app on several servers | Whoever you decide |
+
+::::tabs
+@tab The browser
+There's nothing to do. This is what happens when your host has no `saveReport`.
+
+:::warning
+Clearing the browser's data deletes the reports.
+:::
+@tab A folder
+```r
+host <- do.call(quire_host, c(
+  list(kinds = kinds, render = render),
+  quire_file_store("reports")
+))
+```
+Each report is one file in the folder. Pictures go in `reports/assets`.
+@tab A database
+Write four functions of your own. [See how](#use-a-database)
+::::
+
+:::note Some hosting services empty the disk
+On services such as shinyapps.io, files an app writes are gone when it restarts. Use a database there.
+:::
+
+## Give each person their own reports
+
+`quire_file_store()` shows every report to everyone. If people sign in to your app, give each a folder, inside `server`:
+
+```r
+server <- function(input, output, session) {
+  person <- session$user
+  req(person)
+
+  # turn the name into one that is safe for a folder
+  folder <- file.path("reports", rlang::hash(person))
+
+  host <- do.call(quire_host, c(
+    list(kinds = kinds, render = render),
+    quire_file_store(folder)
+  ))
+  quire_server("reports", host)
+}
+```
+
+`session$user` is filled in by Posit Connect and Shiny Server Pro. With your own sign-in, use the name it gives you.
+
+## Use a database
+
+This example uses SQLite. [DBI](https://dbi.r-dbi.org) reaches most other databases with the same functions:
+
+```{r}
+database_store <- function(con) {
+  if (!DBI::dbExistsTable(con, "reports")) {
+    DBI::dbExecute(con, "CREATE TABLE reports
+      (id TEXT PRIMARY KEY, name TEXT, kind TEXT, updated TEXT, report TEXT)")
+  }
+
+  list(
+    listReports = function() {
+      rows <- DBI::dbGetQuery(con, "SELECT id, name, kind, updated FROM reports ORDER BY updated DESC")
+      lapply(seq_len(nrow(rows)), function(i) c(as.list(rows[i, ]), charts = 0, blocks = 0))
+    },
+    getReport = function(id) {
+      row <- DBI::dbGetQuery(con, "SELECT report FROM reports WHERE id = ?", params = list(id))
+      if (nrow(row) == 0) return(NULL)
+      jsonlite::fromJSON(row$report, simplifyVector = FALSE)
+    },
+    saveReport = function(project) {
+      json <- jsonlite::toJSON(project, auto_unbox = TRUE, null = "null", digits = NA)
+      kind <- if (is.null(project$kind)) "document" else project$kind
+      now <- format(Sys.time(), "%Y-%m-%d %H:%M")
+
+      DBI::dbWithTransaction(con, {
+        DBI::dbExecute(con, "DELETE FROM reports WHERE id = ?", params = list(project$id))
+        DBI::dbExecute(con, "INSERT INTO reports VALUES (?, ?, ?, ?, ?)",
+          params = list(project$id, project$name, kind, now, as.character(json)))
+      })
+      invisible(NULL)
+    },
+    deleteReport = function(id) {
+      DBI::dbExecute(con, "DELETE FROM reports WHERE id = ?", params = list(id))
+      invisible(NULL)
+    }
+  )
+}
+```
+
+Try it without an app:
+
+```{r}
+con <- DBI::dbConnect(RSQLite::SQLite(), ":memory:")
+store <- database_store(con)
+
+store$saveReport(list(id = "a1", name = "Coverage review", kind = "document", blocks = list()))
+store$listReports()[[1]]$name
+store$getReport("a1")$id
+```
+
+```{r, include=FALSE}
+DBI::dbDisconnect(con)
+```
+
+`charts` and `blocks` are the counts shown in the list. This example leaves them at 0.
+
+To keep pictures too, add `assetGet(id)` and `assetSet(id, asset)`. An `asset` has a `type`, such as `"image/png"`, and its `data` as text.
+
+## What a report looks like
+
+A report is a plain list, so you can make one in R:
+
+```{r}
+report <- list(
+  id = "review",
+  name = "Coverage review 2024",
+  kind = "document",
+  lang = "en",
+  design = list(cover = FALSE, contents = FALSE),
+  blocks = list(
+    list(id = "a", type = "heading", level = 1, text = "Coverage in {country}"),
+    list(id = "b", type = "paragraph", text = "<p>Coverage rose in every region.</p>"),
+    list(id = "c", type = "chart", kind = "by_region", year = 2024)
+  )
+)
+```
+
+Each block has an `id` of its own:
+
+| Block | What goes in it |
+|---|---|
+| `heading` | `level` from 1 to 6, and plain `text` |
+| `paragraph`, `note`, `quote` | `text` with simple HTML: `<p>`, `<b>`, `<i>` |
+| `list` | `text` with `<ul>` or `<ol>` |
+| `chart`, `table` | `kind`, and choices such as `year` |
+| `image` | `src`, `alt` and `caption` |
+| `pagebreak` | Nothing |
+
+### Slides
+
+Use `kind = "deck"`, and put the blocks on `slides`. Sizes are in inches, on a slide 13.33 wide and 7.5 high:
+
+```r
+slides <- list(list(id = "s1", layout = "title_content", items = list(
+  list(id = "t", x = 0.8, y = 0.5, w = 11.7, h = 1, role = "title",
+    block = list(id = "t1", type = "heading", level = 1, text = "Coverage in {country}")),
+  list(id = "c", x = 0.8, y = 1.7, w = 11.7, h = 5.2,
+    block = list(id = "c1", type = "chart", kind = "by_region", year = 2024))
+)))
+```
+
+![The slide this makes: a title at the top, and the chart under it](/images/deck.webp)

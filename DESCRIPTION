@@ -2,10 +2,8 @@ Package: quire
 Title: A Word-Like Report Builder for Shiny
 Version: 0.2.17
 Authors@R: c(
-      person("David", "Kariuki", , "hello@damurka.com", role = c("aut", "cre"),
-             comment = c(ORCID = "0009-0003-6159-1107")),
-      person("African Population and Health Research Center (APHRC)",
-            role = c("cph", "fnd"))
+      person("David", "Kariuki", , "hello@damurka.com", role = c("aut", "cre", "cph"),
+             comment = c(ORCID = "0009-0003-6159-1107"))
     )
 Description: Quire's report builder in a Shiny app: a Word-like editor of documents and slide decks that
     writes Word, PowerPoint and PDF files itself, in the browser. The app is its host: it says what charts and

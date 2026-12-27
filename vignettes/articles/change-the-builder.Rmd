@@ -1,0 +1,147 @@
+---
+title: Change the builder
+description: Set the builder's language, colours and words, make it dark, add your own buttons, and hide what people don't need.
+---
+
+## Language
+
+quire speaks English, French and Portuguese:
+
+```r
+quire_ui("reports", lang = "fr")
+```
+
+![The builder in French](/images/french.webp)
+
+This sets the menus. Your charts' names are yours to translate: [give a label for each language](charts-and-tables.Rmd#more-than-one-language).
+
+## Colours and corners
+
+Match your app with `theme`:
+
+:::tabs
+@tab Your colour
+```r
+quire_ui("reports", theme = list(primary = "#1c4f9c", radius = 0.5))
+```
+@tab Dark
+```r
+quire_ui("reports", theme = list(mode = "dark"))
+```
+
+![The dark builder. The report's page stays white, as it will be on paper](/images/dark.webp)
+:::
+
+| Setting | What it changes |
+|---|---|
+| `primary` | Buttons, links and selected items |
+| `ink`, `muted` | Text, and paler text |
+| `bg`, `surface`, `border` | The page, the panels and the lines |
+| `desk` | The space around the report's page |
+| `fontSans` | The font of the menus |
+| `radius` | Corners: `0` is square, `1` is normal, `2` is rounder |
+| `mode` | `"light"` or `"dark"` |
+
+This is the builder's look only. The report has [its own](ready-made.Rmd#use-your-own-colours-and-fonts).
+
+## Its words
+
+Replace a sentence with `texts`. These three are worth changing in most apps:
+
+```r
+quire_ui("reports", texts = list(
+  standardHint = "Each opens as your own copy.",
+  yourReportsHint = "Kept by this app",
+  saved = "Saved"
+))
+```
+
+Each name is a place in the builder:
+
+| Name | Where it shows |
+|---|---|
+| `standardHint` | Beside **Standard reports** on the start page |
+| `yourReportsHint` | Beside **Your reports** on the start page |
+| `saved` | Under the report's name |
+
+## Add your own buttons and boxes
+
+`extensions` adds to the ribbon. This puts a **Target** box on the **Chart Design** tab, for one kind of chart:
+
+```r
+extensions = function() list(groups = list(
+  list(
+    id = "mine.target", tab = "chartDesign", label = "Target",
+    `for` = list(kinds = list("by_region")),
+    fields = list(
+      list(key = "options.target", label = "Target (%)", type = "number", min = 0, max = 100)
+    )
+  )
+))
+```
+
+![The Chart Design tab with a Target box at its end, and the selected chart on the page](/images/target.webp)
+
+What people type is in `request$block$options$target`. Use it when you draw:
+
+```r
+target <- request$block$options$target
+if (!is.null(target)) {
+  plot <- plot + ggplot2::geom_hline(yintercept = as.numeric(target), linetype = 2)
+}
+```
+
+The `type` decides what people get:
+
+| `type` | What people get |
+|---|---|
+| `"text"`, `"textarea"` | A box for a few words, or for many |
+| `"number"`, `"slider"` | A number, with `min`, `max` and `step` |
+| `"select"`, `"seg"` | A list, or a row of choices |
+| `"boolean"` | A tick box |
+| `"color"` | A colour |
+
+For `"select"` and `"seg"`, add `choices = list(list(value = "a", label = "First"))`.
+
+### A button
+
+Give a group `actions`, and answer them in `action`:
+
+```r
+extensions = function() list(groups = list(
+  list(id = "mine.data", tab = "home", label = "Data", actions = list(
+    list(id = "latest", label = "Use the newest year", big = TRUE)
+  ))
+)),
+action = function(id, context) {
+  if (is.null(context$block)) return(list(message = "Choose a chart first."))
+  list(block = list(year = 2024), message = "The chart now shows 2024.")
+}
+```
+
+`action` returns a list. What you put in it decides what happens:
+
+| Return | What happens |
+|---|---|
+| `block` | These settings of the selected block change |
+| `project` | The whole report is replaced |
+| `message` | People see this text |
+
+## Hide what people don't need
+
+```r
+extensions = function() list(hide = list("home.ai", "review.ai", "insert.emoji"))
+```
+
+Some of the names you can use:
+
+| To hide | Name |
+|---|---|
+| The AI buttons | `"home.ai"`, `"review.ai"` |
+| Pictures | `"pictures"` |
+| Tables people type | `"userTables"` |
+| The cover page | `"coverPage"` |
+| Headers and footers | `"insert.headerFooter"` |
+| Symbols and emoji | `"insert.symbols"`, `"insert.emoji"` |
+
+The AI buttons stay grey until your app says it has an AI. [How to connect one](connect-an-ai.Rmd)

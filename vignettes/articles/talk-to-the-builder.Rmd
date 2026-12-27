@@ -1,0 +1,89 @@
+---
+title: Talk to the builder
+description: Draw charts again when your data changes, open a report from your own button, and know what people do in quire's builder.
+---
+
+`quire_server()` returns a list of functions. Keep it, and you can tell the builder things:
+
+```r
+server <- function(input, output, session) {
+  builder <- quire_server("reports", host)
+}
+```
+
+## Draw the charts again
+
+When your data changes, say so. The charts on the page are drawn again:
+
+```r
+server <- function(input, output, session) {
+  data <- reactiveVal(coverage)
+
+  host <- quire_host(
+    kinds = kinds,
+    render = function(request) quire_plot(draw_bars(isolate(data())), request)
+  )
+  builder <- quire_server("reports", host)
+
+  observeEvent(input$upload, {
+    data(read.csv(input$upload$datapath))
+    builder$dataChanged()
+  })
+}
+```
+
+Making the host inside `server` gives each person their own data.
+
+## Open a report
+
+```r
+observeEvent(input$review, {
+  builder$send("report.open", list(id = "review"))
+})
+```
+
+The report must be one your host's `getReport` can find.
+
+## Make a report from a button
+
+Build it, save it, then open it:
+
+```r
+observeEvent(input$generate, {
+  report <- list(
+    id = paste0("r", format(Sys.time(), "%Y%m%d%H%M%OS6")),
+    name = paste("Review", input$year),
+    lang = "en", design = list(),
+    blocks = list(
+      list(id = "a", type = "heading", level = 1, text = "Coverage"),
+      list(id = "b", type = "chart", kind = "by_region", year = as.integer(input$year))
+    )
+  )
+  host$saveReport(report)
+  builder$send("report.open", list(id = report$id))
+})
+```
+
+## Everything you can send
+
+| Send | With | What happens |
+|---|---|---|
+| `"data.changed"` | | Charts and tables are drawn again. Same as `dataChanged()` |
+| `"report.open"` | `list(id = "...")` | The report opens |
+| `"report.changed"` | `list(project = report)` | The builder shows the new version of a report |
+| `"reports.changed"` | | The list of reports is read again |
+| `"lang"` | `list(lang = "fr")` | The menus change language |
+| `"ai.state"` | `list(enabled = TRUE)` | The AI buttons turn on or off |
+
+## Know what people do
+
+Give `quire_server()` a function. It's told the event's name and its details:
+
+```r
+quire_server("reports", host, on_event = function(name, data) {
+  if (name == "report.opened") message("Opened: ", data$project)
+  if (name == "lang.changed") message("The language changed")
+})
+```
+
+To answer the AI buttons, see [Connect an AI](connect-an-ai.Rmd).

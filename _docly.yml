@@ -1,0 +1,65 @@
+# The settings of https://quire-r.damurka.com
+title: Quire for R
+siteUrl: https://quire-r.damurka.com
+customCss: docly/theme.css
+guides: docly/guides
+publicDir: docly/public
+logoUrl: /logo.svg
+
+headerLinks:
+  - text: GitHub
+    url: https://github.com/damurka/quire-r
+    icon: github
+
+helpLinks:
+  - text: Report a problem
+    url: https://github.com/damurka/quire-r/issues
+
+articles:
+  - title: Start here
+    contents:
+      - first-app
+      - how-it-works
+  - title: Guides
+    contents:
+      - charts-and-tables
+      - keep-reports
+      - ready-made
+      - change-the-builder
+      - talk-to-the-builder
+      - connect-an-ai
+      - files-from-r
+  - title: Help
+    contents:
+      - questions
+
+reference:
+  - title: Put the builder in your app
+    contents:
+      - quire_ui
+      - quire_server
+      - quire_host
+      - quire_kind
+  - title: Draw charts and tables
+    contents:
+      - quire_plot
+      - quire_table
+      - quire_error
+      - quire_chart_options
+  - title: Keep and style reports
+    contents:
+      - quire_file_store
+      - quire_theme_from_file
+  - title: Write files from R
+    contents:
+      - quire_export
+      - quire_to_pdf
+      - quire_html_pdf
+      - quire_print_pages
+      - quire_word_finish
+      - quire_converter
+      - quire_can_print
+  - title: For your own front end
+    contents:
+      - quire_dispatch
+      - quire_dependency
